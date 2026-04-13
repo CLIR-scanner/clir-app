@@ -66,6 +66,13 @@ export default function ScanResultScreen({ navigation, route }: Props) {
       }
 
       const ingredientIds = prod.ingredients.map(i => i.id);
+
+      // OCR로 성분을 전혀 인식하지 못한 경우 분석 API 호출을 건너뜀
+      if (ingredientIds.length === 0) {
+        setError('No ingredients detected.\nPlease retake with better lighting or angle.');
+        return;
+      }
+
       const result = await analyzeProduct({ productId: prod.id, ingredientIds });
 
       setProduct(prod);
