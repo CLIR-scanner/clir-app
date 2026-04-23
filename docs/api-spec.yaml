@@ -183,6 +183,80 @@ paths:
                 error: PRODUCT_NOT_FOUND
                 message: 등록되지 않은 제품입니다.
 
+  /products/by-id/{id}:
+    get:
+      tags: [Products]
+      summary: 제품 ID로 상세 조회 (비-바코드)
+      description: |
+        UUID / seed-* / off-* / ocr-* 등 비-바코드 식별자로 제품 상세를 조회.
+        HistoryProductDetail 이 scan-history 요약에서 성분 보강 시 호출.
+        응답의 riskLevel, isSafe, riskIngredients, mayContainIngredients 는
+        현재 프로필 기준으로 주입된 상태.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: 제품 상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 등록되지 않은 제품
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /allergens/catalog:
+    get:
+      tags: [Allergens]
+      summary: 알러지 카탈로그
+      description: |
+        Survey/Personalization 화면 렌더용 카테고리 트리. 항목의 allergenId (ing-*)
+        가 있는 경우만 BE 판정 범위. 인증 불필요.
+      parameters:
+        - name: lang
+          in: query
+          schema: { type: string, enum: [en, ko] }
+      responses:
+        '200':
+          description: 카탈로그
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: integer }
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        code: { type: string }
+                        name: { type: string }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name: { type: string }
+                              allergenId: { type: string, nullable: true }
+                  allergens:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        category: { type: string }
+                        riskDefault: { type: string, enum: [danger, caution] }
+
   /products/{id}/alternatives:
     get:
       tags: [Products]
@@ -852,7 +926,12 @@ components:
 
     IngredientSummary:
       type: object
-      description: 목록 표시용 성분 요약 (description, sources 미포함)
+      description: |
+        목록 표시용 성분 요약 (description, sources 미포함).
+
+        `translations` 는 다국어 성분명 (en/ko/ja/zh/es/fr). 전환기에는 name/nameKo와 공존하며,
+        FE는 `translations[userLang] ?? name` 순으로 우선한다
+        (docs/ocr-pipeline-rebuild-guide.md §10.2).
       properties:
         id:
           type: string
@@ -863,6 +942,28 @@ components:
         nameKo:
           type: string
           example: 땅콩
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+          description: |
+            OCR 인식 신뢰도. 바코드 경로에서는 생략.
+            0이면 판독 실패 ([illegible]). 0.85 미만은 FE에서 저신뢰 경고.
+        translations:
+          type: object
+          description: |
+            BCP-47 로케일 → 성분명. OCR 경로에서는 6개 기본 로케일(en/ko/ja/zh/es/fr)이
+            항상 채워진다. 바코드/may-* 경로는 생략 가능(optional).
+          additionalProperties:
+            type: string
+          example:
+            en: Peanuts
+            ko: 땅콩
+            ja: ピーナッツ
+            zh: 花生
+            es: Cacahuetes
+            fr: Arachides
 
     AnalysisResult:
       type: object

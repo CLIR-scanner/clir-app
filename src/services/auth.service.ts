@@ -92,6 +92,8 @@ type MeResponse = {
   allergyProfile: string[];
   dietaryRestrictions: string[];
   sensitivityLevel: 'strict' | 'normal';
+  language?: string;
+  consentFlags?: { imageRetention?: boolean; corrections?: boolean };
   hasCompletedSurvey: boolean;
 };
 
@@ -105,8 +107,13 @@ export async function fetchMe(): Promise<{ user: User; hasCompletedSurvey: boole
     allergyProfile: res.allergyProfile,
     dietaryRestrictions: res.dietaryRestrictions,
     sensitivityLevel: res.sensitivityLevel,
-    language: 'en',
+    language: res.language ?? 'en',
     multiProfiles: [],
+    consentFlags: {
+      imageRetention: res.consentFlags?.imageRetention ?? false,
+      corrections:    res.consentFlags?.corrections    ?? false,
+    },
+    hasCompletedSurvey: res.hasCompletedSurvey,
   };
   return { user, hasCompletedSurvey: res.hasCompletedSurvey };
 }
